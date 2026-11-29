@@ -2,7 +2,7 @@
 
 Prepared 2026-11-29 for Team Momentum's final presentation. Every implementation claim in [DECK.md](DECK.md) must
 appear here with a source. **Verified revision:** `c64aa75` ("Misora Prompt 4: final verification and evidence",
-branch `misora/refinement`, merged to `main`). Test log: [../VERIFICATION.md](../VERIFICATION.md).
+branch `misora/refinement`, pull request to `main`). Test log: [../VERIFICATION.md](../VERIFICATION.md).
 
 ## Sources read
 
