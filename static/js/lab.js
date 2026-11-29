@@ -9,6 +9,7 @@ import { outlineWorkspace } from './motionlab/outline.js';
 import { createSessionController, formatMetrics, prepareCanvas } from './motionlab/session.js';
 import { createProjectActions } from './motionlab/project-io.js';
 import { describeProblem, problemCount } from './motionlab/messages.js';
+import { bodyExtents, freeX, removeFromStack, undoShortcut } from './motionlab/stack-edit.js';
 
 const STORAGE_KEY = 'motionlab.workspace.v1';
 const EXAMPLE_URL = '/fixtures/ball-and-box.workspace.json';
@@ -33,6 +34,7 @@ const state = {
   session: null, // session controller (static/js/motionlab/session.js): the active simulation and its playback
   project: null, // Files and Download actions (static/js/motionlab/project-io.js)
   current: null, // latest snapshot drawn
+  lastScene: null, // last valid snapshot, drawn dimmed while the program has problems
   view: null,
   note: '', // what the user just did (e.g. "Added set gravity."), shown before the next compile's status
   pendingFocus: null, // { id, action } to refocus in the stack list after it is rebuilt
@@ -221,10 +223,11 @@ function moveBlock(block, dir) {
   return true;
 }
 
+/** Remove one block. Blocks under a top block (e.g. the start block) are kept as a loose stack, not deleted. */
 function removeBlock(block) {
   Blockly.Events.setGroup(true);
   try {
-    block.dispose(true, true); // heal the stack: the blocks below move up
+    return removeFromStack(block).kept;
   } finally {
     Blockly.Events.setGroup(false);
   }
@@ -248,9 +251,12 @@ function runStackAction(action, id) {
   const label = trayLabel(block.type);
   if (action === 'select') return selectBlock(block);
   if (action === 'remove') {
-    state.note = `Removed "${label}".`;
     state.pendingFocus = null;
-    removeBlock(block);
+    const kept = removeBlock(block);
+    const undo = `${/Mac|iPhone|iPad/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Z undoes.`;
+    state.note = kept
+      ? `Removed "${label}". The ${kept} block${kept === 1 ? '' : 's'} under it ${kept === 1 ? 'was' : 'were'} kept, not connected. ${undo}`
+      : `Removed "${label}". ${undo}`;
     return;
   }
   const ok = action === 'attach' ? attachToStack(block) : moveBlock(block, action);
@@ -302,12 +308,25 @@ function render(snap = state.current, { refit = false } = {}) {
   const size = canvasSize();
   state.current = snap;
   if (!snap) {
-    // No valid program: draw an empty scene so the floor is still visible.
-    state.view = fitView({ bodies: [] }, size);
-    drawScene(ctx, { bodies: [] }, state.view);
+    // No valid program. Keep the last scene on screen, dimmed, so it is clear what is being edited (triage T2);
+    // with nothing to show yet, draw an empty scene so the floor is still visible.
+    const last = state.lastScene;
+    if (last) {
+      if (!state.view || state.view.width !== size.width || state.view.height !== size.height) state.view = fitView(last, size);
+      drawScene(ctx, last, state.view);
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 253, 248, 0.72)';
+      ctx.fillRect(0, 0, size.width, size.height);
+      ctx.restore();
+    } else {
+      state.view = fitView({ bodies: [] }, size);
+      drawScene(ctx, { bodies: [] }, state.view);
+    }
+    state.current = null;
     updateReadout(null);
     return;
   }
+  state.lastScene = snap;
   ensureView(snap, size, refit);
   drawScene(ctx, snap, state.view);
   updateReadout(snap);
@@ -390,6 +409,7 @@ function flushCompile() {
  * workspace is put back and the error is rethrown, so a failed load never leaves the editor empty.
  */
 function loadWorkspace(json, message) {
+  state.lastScene = null; // a different workspace: never show the old one's scene dimmed
   state.project.replaceWorkspace(json); // stops playback, fresh session; restores the old blocks if Blockly rejects
   if (message) announceLoaded(message);
 }
@@ -434,6 +454,18 @@ function ensureUniqueBodyName(block) {
   const name = block.getFieldValue('ID');
   const free = uniqueBodyId(taken, name);
   if (free !== name) block.setFieldValue(free, 'ID');
+}
+
+/** A new body from the tray starts clear of every other body (triage T4), by moving its x to the right. */
+function placeClearOfOtherBodies(block) {
+  if (!BODY_BLOCK_TYPES.includes(block.type)) return;
+  const fieldsOf = (b) => Object.fromEntries(b.inputList.flatMap((i) => i.fieldRow).filter((f) => f.name).map((f) => [f.name, f.getValue()]));
+  const others = state.workspace.getAllBlocks(false)
+    .filter((b) => b !== block && BODY_BLOCK_TYPES.includes(b.type))
+    .map((b) => bodyExtents(b.type, fieldsOf(b)));
+  const mine = bodyExtents(block.type, fieldsOf(block));
+  const x = freeX(mine, others);
+  if (x !== mine.x) block.setFieldValue(x, 'X');
 }
 
 /** Pasted or duplicated body blocks (not yet connected) get a free name too. */
@@ -505,6 +537,7 @@ function addBlockFromTray(type, dropPoint = null) {
     block.initSvg();
     block.render();
     ensureUniqueBodyName(block);
+    placeClearOfOtherBodies(block);
     const start = startBlocks()[0];
     if (dropPoint) {
       const at = Blockly.utils.svgMath.screenToWsCoordinates(ws, new Blockly.utils.Coordinate(dropPoint.x, dropPoint.y));
@@ -588,7 +621,10 @@ function download(filename, text) {
  * session and playback are left as they were and the status line says why (docs/ARCHITECTURE.md, "Import behaviour").
  */
 async function openFile(file) {
+  const previousScene = state.lastScene;
+  state.lastScene = null; // a different project: never show the old one's scene dimmed
   const result = await state.project.open(file);
+  if (!result.ok) state.lastScene = previousScene; // nothing changed, so the old scene is still the right one
   if (result.ok) announceLoaded(result.message);
   else setStatus(result.message, 'error'); // nothing else changed: editor, session and playback are as they were
 }
@@ -652,6 +688,16 @@ function wireControls() {
   document.getElementById('stackOutline').addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (btn && !btn.disabled) runStackAction(btn.dataset.action, btn.dataset.id);
+  });
+  // Ctrl/Cmd+Z from anywhere on the page (Blockly only listens while the editor has focus; triage T1).
+  document.addEventListener('keydown', (e) => {
+    const action = undoShortcut(e, {
+      inTextField: Boolean(e.target.closest?.('input, textarea, select, [contenteditable="true"]')),
+      inEditor: els.blockly.contains(e.target),
+    });
+    if (!action) return;
+    e.preventDefault();
+    state.workspace.undo(action === 'redo');
   });
   // Keyboard shortcuts on the selected block: Alt+Up / Alt+Down reorder (Delete/Backspace is Blockly's own).
   els.codeArea.addEventListener('keydown', (e) => {

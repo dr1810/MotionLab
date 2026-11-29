@@ -57,3 +57,24 @@ tooltips and the canvas.
 **Priority for the fixes (Prompt 3):** T1 first (it can wipe the demo scene with one click), then T4, T2, T3. T5 is
 part of the UI pass (Prompt 2). T6 is left for Dharun: removing `.venv/` from git would also delete it from his
 machine on the next pull, so it needs his go-ahead.
+
+## Fixes (Misora Prompt 3, 2026-11-29)
+
+| # | Status | Fixed at the source | Regression coverage | Browser check (Blockly 13.5.0 stand-in) |
+|---|---|---|---|---|
+| T1 | **Fixed** | `static/js/motionlab/stack-edit.js` `removeFromStack`: a top block's children are unplugged first and kept as a loose stack; `undoShortcut` + a page-level keydown in `lab.js` make Ctrl/Cmd+Z work when focus is outside the editor. The status line says how many blocks were kept and that Ctrl/Cmd+Z undoes | `tests/stack-edit.test.js` (start block, middle block, lone/last block, shortcut rules). Mutation-checked: restoring the old `dispose`-only removal fails the start-block test | ✕ on the start row left 5 blocks (5 "Not connected" rows); Ctrl+Z restored all 6 and the program ran (tick 148 after 1.2 s) |
+| T2 | **Fixed** | `lab.js` `render`: while the program has problems, the last valid scene is drawn dimmed under the canvas note, instead of an empty grid. Cleared when another workspace or project is loaded, so an old scene never shows under a different project | Behaviour lives in page glue (canvas drawing), so it is covered by the browser check | Invalid reference: ball and box visible, dimmed; fixing it restored the scene, badge "Ready", note hidden |
+| T3 | **Fixed in Prompt 2** | `static/js/motionlab/messages.js` `describeProblem` | `tests/messages.test.js` | "Set Initial Velocity: There is no body "nope"…" |
+| T4 | **Fixed** | `stack-edit.js` `freeX` + `lab.js` `placeClearOfOtherBodies`: a body added from the tray moves right in 1 m steps until it clears every other body by 0.1 m | `tests/stack-edit.test.js` (ball vs Example ball → x = 1 m; box vs Example box → x = 4 m; free spots unchanged) | Create Ball chip on the Example → `ball2` at (1, 2) m |
+| T5 | **Fixed in Prompt 2** | `lab.css` touch-target rules | Measured at 375 px: 40 px buttons, 43 px link | |
+| T6 | **Open, for Dharun** | Removing `.venv/` from git would delete it from his machine on the next pull | | |
+
+**Shared behaviour (for Dharun).** No change to the contract, the program format, the engine, the project file
+format or any fixture. The changes are in the page only: removing a top block keeps the blocks under it, Ctrl/Cmd+Z
+works from anywhere on the page outside text fields, new bodies from the tray start clear of others, problems lead
+with the block name, and an invalid program shows the last scene dimmed. Two new modules: `messages.js` and
+`stack-edit.js` (both DOM-free, exported nowhere else).
+
+**Unresolved.** T6 above. The 2026-11-27 report "edit then Run resumed the old session" did not reproduce in 8
+attempts (see the table at the top); if it shows up again, note the tick before and after the edit and whether the
+edit was a typed value or a drag.
