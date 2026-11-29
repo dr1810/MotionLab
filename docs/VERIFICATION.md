@@ -1,7 +1,7 @@
-# MotionLab final verification (Misora, Prompt 4)
+# MotionLab: final verification
 
-Run by Claude Code for Misora on 2026-11-29 on branch `misora/refinement`. **Final commit:** the commit titled
-"Misora Prompt 4: final verification and evidence" (parent `20cd4d7`, Prompt 3). The slide prompts use this revision.
+Run on 2026-11-29 on branch `ui-fixes-and-final-deck`. **Final commit:** `ea78739` ("Final browser verification and
+demo evidence", parent `00f657c`). The deck uses this revision.
 
 ## Environment
 
@@ -51,7 +51,7 @@ Run by Claude Code for Misora on 2026-11-29 on branch `misora/refinement`. **Fin
 | 21 | Console | no errors from our code |
 | 22–24 | 1440, 768, 375 px | no horizontal scroll |
 
-Also checked in Prompt 3: ✕ on the start row keeps the 5 blocks under it and Ctrl+Z restores the program; a new
+Also checked while fixing: ✕ on the start row keeps the 5 blocks under it and Ctrl+Z restores the program; a new
 ball from the tray starts at (1, 2) m, clear of the Example ball; an invalid program keeps the scene visible, dimmed.
 
 ## Evidence

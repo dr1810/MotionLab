@@ -1,4 +1,4 @@
-// Regression tests for the Code Area editing rules fixed in Misora's Prompt 3 (docs/TRIAGE.md T1, T4).
+// Regression tests for the Code Area editing rules fixed in docs/TRIAGE.md (T1, T4).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { removeFromStack, undoShortcut, freeX, bodyExtents } from '../static/js/motionlab/stack-edit.js';

@@ -1,4 +1,4 @@
-// Problems are shown with the block's on-screen name, not the contract op (Misora Prompt 2, triage T3).
+// Problems are shown with the block's on-screen name, not the contract op (docs/TRIAGE.md T3).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { describeProblem, OP_LABELS, problemCount } from '../static/js/motionlab/messages.js';

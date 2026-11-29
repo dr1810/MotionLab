@@ -1,8 +1,8 @@
-# MotionLab deck: claims and sources (Slide Prompt 1)
+# MotionLab deck: claims and sources
 
 Prepared 2026-11-29 for Team Momentum's final presentation. Every implementation claim in [DECK.md](DECK.md) must
-appear here with a source. **Verified revision:** `c64aa75` ("Misora Prompt 4: final verification and evidence",
-branch `misora/refinement`, pull request to `main`). Test log: [../VERIFICATION.md](../VERIFICATION.md).
+appear here with a source. **Verified revision:** `ea78739` ("Final browser verification and demo evidence",
+branch `ui-fixes-and-final-deck`, pull request to `main`). Test log: [../VERIFICATION.md](../VERIFICATION.md).
 
 ## Sources read
 
@@ -11,7 +11,7 @@ branch `misora/refinement`, pull request to `main`). Test log: [../VERIFICATION.
 | Proposal, "MotionLab - Interactive Physics Simulator" (team doc, outside the repo) | problem framing and intended uses only |
 | Mid-program deck, "MotionLab Demo" (PDF, outside the repo) | original framing; it planned Matter.js, which the build replaced |
 | Team prompt document (`MotionLab-Claude-Code-Prompts-LaTeX.pdf`, outside the repo) | architecture requirements below |
-| Repository at `c64aa75` | every implementation claim |
+| Repository at `ea78739` | every implementation claim |
 | `npm test`, `npm run fixture:check`, `scripts/check-gravity.js`, `npm run demo:compare`, route tests | numbers and test claims |
 | Browser runs in [../VERIFICATION.md](../VERIFICATION.md) and captures in [../evidence/](../evidence/) | demo and UI claims |
 | **Judging criteria** | **Not available.** No criteria were found in the repo or the bootcamp announcements we have. The deck does not claim to meet any criterion |
@@ -62,7 +62,7 @@ branch `misora/refinement`, pull request to `main`). Test log: [../VERIFICATION.
 | Gap | Why it matters | How to close it |
 |---|---|---|
 | Browser run of the **final** revision on the real Blockly 12.3.1 | Our browser results used a 13.5.0 stand-in | Run the demo steps once on the deployed site before presenting |
-| Live Vercel site serving `c64aa75` | Not reachable from the test machine | Open the site, check the "Running"/"Paused" badge (new in this revision) is there |
+| Live Vercel site serving `ea78739` | Not reachable from the test machine | Open the site, check the "Running"/"Paused" badge (new in this revision) is there |
 | Any performance or frame-rate number | Not measured | Leave out |
 | Accuracy beyond the two recorded checks | Only gravity-only motion and the 1D collision were measured | Say "checked against closed form in two cases", nothing broader |
 | Classroom or user testing | None done | Present education as the intended use (from the proposal), not a result |

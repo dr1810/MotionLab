@@ -2,7 +2,7 @@
 
 Slide-ready outline: one `##` per slide, the slide copy under it, then **Speaker notes** with an owner cue. The team
 has no deck file in the repo, so this is the deliverable; paste each slide into Google Slides (or the team's tool).
-Every implementation claim is listed in [CLAIMS.md](CLAIMS.md). Verified revision: `c64aa75`.
+Every implementation claim is listed in [CLAIMS.md](CLAIMS.md). Verified revision: `ea78739`.
 
 **Owner cues are a suggestion** (Misora: problem, workflow, UI, validation, demo driving; Dharun: architecture and
 engine). Swap names freely. Target: about 5 minutes plus the live demo.
@@ -155,7 +155,7 @@ Questions?
 
 ## Live demo script (60–90 s)
 
-Verified from a fresh load on `c64aa75` (VERIFICATION.md). **Misora drives, Dharun narrates** (suggested).
+Verified from a fresh load on `ea78739` (VERIFICATION.md). **Misora drives, Dharun narrates** (suggested).
 
 | Time | Do | Say |
 |---|---|---|
@@ -178,9 +178,9 @@ one rehearsal on the **live site** with real Blockly 12.3.1, out loud, with a ti
 
 ---
 
-## Fact-check checklist (Slide Prompt 4)
+## Fact-check checklist
 
-Checked against `c64aa75` on 2026-11-29. ✅ = checked, ⬜ = do on the day.
+Checked against `ea78739` on 2026-11-29. ✅ = checked, ⬜ = do on the day.
 
 | Item | Check | Result |
 |---|---|---|
@@ -193,7 +193,7 @@ Checked against `c64aa75` on 2026-11-29. ✅ = checked, ⬜ = do on the day.
 | 32-body limit, shapes, limits (slide 7) | `contract.js` `LIMITS.maxBodies`; CONTRACT.md | ✅ |
 | Gravity numbers (slide 8) | `docs/evidence/gravity-check.json` | ✅ |
 | Collision numbers (slides 8, demo) | `npm run demo:compare` output | ✅ |
-| 178 tests | `npm test` on `c64aa75` | ✅ |
+| 178 tests | `npm test` on `ea78739` | ✅ |
 | Demo actions (script) | VERIFICATION.md browser pass | ✅ (13.5.0 stand-in) · ⬜ live site with 12.3.1 |
 | Fallback video plays | `docs/evidence/demo-ball-and-box.mp4`, 15.6 s, H.264 | ✅ |
 | Links on slide 10 | open both | ⬜ |

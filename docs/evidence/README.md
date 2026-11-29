@@ -76,7 +76,7 @@ prints the same table without writing. Guarded by `tests/gravity-check.test.js`.
 **Result: all tolerances passed.** Read it honestly: velocities match the formula, and the height is low by 4.1 cm
 after 1 s, which is the integrator's known first-order error at this step size, not a bug.
 
-## Refined editor (Misora Prompt 2, 2026-11-29)
+## Refined editor (2026-11-29)
 
 Captured from a real run (Example → Run → Pause at tick 77, 0.642 s, just after the impact) in headless Chromium.
 Blockly here is a local **13.5.0** stand-in, because the capture machine cannot reach the CDN; the app itself pins
