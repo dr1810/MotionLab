@@ -1,0 +1,197 @@
+{
+  "check": "gravity-only motion vs closed-form kinematics, before floor contact",
+  "revision": "8746acf",
+  "command": "node scripts/check-gravity.js --write",
+  "units": "SI: m, s, m/s, m/s^2, kg",
+  "fixedStep": {
+    "DT": 0.008333333333333333,
+    "label": "1/120 s"
+  },
+  "integrator": "semi-implicit Euler: v += a*DT, then x += v*DT",
+  "inputs": {
+    "gravity": {
+      "x": 0,
+      "y": -9.81
+    },
+    "ball": {
+      "x": 0,
+      "y": 10,
+      "radius": 0.25,
+      "mass": 1
+    },
+    "initialVelocity": {
+      "vx": 2,
+      "vy": 3
+    },
+    "sampleTimes": [
+      0.25,
+      0.5,
+      1
+    ]
+  },
+  "program": {
+    "version": 1,
+    "commands": [
+      {
+        "op": "setGravity",
+        "blockId": "g",
+        "x": 0,
+        "y": -9.81
+      },
+      {
+        "op": "createCircle",
+        "blockId": "b",
+        "id": "ball",
+        "x": 0,
+        "y": 10,
+        "radius": 0.25,
+        "mass": 1,
+        "restitution": 0,
+        "static": false
+      },
+      {
+        "op": "setVelocity",
+        "blockId": "v",
+        "id": "ball",
+        "vx": 2,
+        "vy": 3
+      }
+    ]
+  },
+  "tolerances": {
+    "velocity": "abs error <= 1e-9 m/s",
+    "position": "abs error <= |g|*t*DT/2 + 1e-9 m (known semi-implicit Euler offset in y; x has none)"
+  },
+  "allPass": true,
+  "rows": [
+    {
+      "t": 0.25,
+      "tick": 30,
+      "aboveFloorBy": 10.18321875,
+      "quantities": [
+        {
+          "quantity": "y",
+          "unit": "m",
+          "expected": 10.4434375,
+          "measured": 10.43321875,
+          "absError": 0.010218749999999943,
+          "tolerance": 0.010218751,
+          "pass": true
+        },
+        {
+          "quantity": "vy",
+          "unit": "m/s",
+          "expected": 0.5474999999999999,
+          "measured": 0.5475000000000003,
+          "absError": 4.440892098500626e-16,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "x",
+          "unit": "m",
+          "expected": 0.5,
+          "measured": 0.49999999999999994,
+          "absError": 5.551115123125783e-17,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "vx",
+          "unit": "m/s",
+          "expected": 2,
+          "measured": 2,
+          "absError": 0,
+          "tolerance": 1e-9,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "t": 0.5,
+      "tick": 60,
+      "aboveFloorBy": 10.0033125,
+      "quantities": [
+        {
+          "quantity": "y",
+          "unit": "m",
+          "expected": 10.27375,
+          "measured": 10.2533125,
+          "absError": 0.020437499999999886,
+          "tolerance": 0.020437501,
+          "pass": true
+        },
+        {
+          "quantity": "vy",
+          "unit": "m/s",
+          "expected": -1.9050000000000002,
+          "measured": -1.9049999999999996,
+          "absError": 6.661338147750939e-16,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "x",
+          "unit": "m",
+          "expected": 1,
+          "measured": 1.0000000000000013,
+          "absError": 1.3322676295501878e-15,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "vx",
+          "unit": "m/s",
+          "expected": 2,
+          "measured": 2,
+          "absError": 0,
+          "tolerance": 1e-9,
+          "pass": true
+        }
+      ]
+    },
+    {
+      "t": 1,
+      "tick": 120,
+      "aboveFloorBy": 7.804124999999997,
+      "quantities": [
+        {
+          "quantity": "y",
+          "unit": "m",
+          "expected": 8.094999999999999,
+          "measured": 8.054124999999997,
+          "absError": 0.04087500000000155,
+          "tolerance": 0.040875001,
+          "pass": true
+        },
+        {
+          "quantity": "vy",
+          "unit": "m/s",
+          "expected": -6.8100000000000005,
+          "measured": -6.810000000000015,
+          "absError": 1.4210854715202004e-14,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "x",
+          "unit": "m",
+          "expected": 2,
+          "measured": 1.9999999999999978,
+          "absError": 2.220446049250313e-15,
+          "tolerance": 1e-9,
+          "pass": true
+        },
+        {
+          "quantity": "vx",
+          "unit": "m/s",
+          "expected": 2,
+          "measured": 2,
+          "absError": 0,
+          "tolerance": 1e-9,
+          "pass": true
+        }
+      ]
+    }
+  ]
+}

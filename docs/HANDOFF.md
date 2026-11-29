@@ -9,6 +9,56 @@ autosave). Flask only serves pages and read-only fixtures: no database, no proje
 Why: no judging criteria are available, the proposal made Flask and a database optional, and no existing feature
 needs a server. Details and sources are in ARCHITECTURE.md.
 
+## Prompt 11: verified handoff (2026-11-29)
+
+Verified commit: the commit titled **"Prompt 11: verify prototype and hand off"** on `main` (parent `8746acf`,
+"Prompt 10 commit"). Run by Claude Code for Misora, because Dharun's tokens ran out before Prompt 11.
+
+**Checks on a fresh `git clone` of that revision** (Linux, Node 22.23.4, Python 3.13 with Flask 3.1.3):
+
+| Check | Command | Result |
+|---|---|---|
+| Legacy demo syntax | `node --check static/js/simulation.js` | OK |
+| Every module parses | `node --check` on `static/js/motionlab/*.js` and `static/js/lab.js` | OK |
+| Recorded fixture reproduces | `npm run fixture:check` | up to date |
+| Engine, contract, frontend tests | `npm test` | **167/167 pass** (165 + 2 new gravity-check tests) |
+| Server route tests | `python3 -m unittest discover -s tests -p "test_*.py"` | **6/6 pass** |
+| Canonical scene | `npm run demo:compare` | impact tick 61 (0.508 s); 2 kg box: ball −0.167, box 1.333 m/s; momentum 2.500 → 2.500 kg·m/s |
+| Quantitative check | `npm run evidence:gravity` | all tolerances pass; table in [evidence/README.md](evidence/README.md) |
+
+Clean install note: `pip install -r requirements.txt` could not reach PyPI from the verification machine (network
+policy), so the system Flask 3.1.3, the same version pinned here, was used. The committed `.venv/` is Dharun's
+macOS Python 3.9 environment; its `bin/python` is a symlink that does not exist on other machines, so on a fresh
+machine create a new venv as in "Commands" instead of using `.venv/bin/python`.
+
+**No third-party physics engine.** Runtime dependencies resolved from the tested tree:
+- `templates/lab.html` loads exactly two scripts: Blockly 12.3.1 from jsDelivr, then `static/js/lab.js` (ES module).
+  `templates/mini.html` loads only `static/js/simulation.js`.
+- Every `import` under `static/js/` is a relative path inside `static/js/motionlab/`.
+- `package.json` has no `dependencies` or `devDependencies`; `requirements.txt` has only `Flask>=3.0,<4`.
+- `grep -rniE "matter\.js|matter-js|matter\.min|Matter\.(Engine|Bodies|World)"` outside `.venv/` and `.git/` finds
+  only the comment in `engine.js` and this document. `tests/integrator.test.js` fails if the engine source ever
+  mentions `matter`/`Matter`.
+- Historical proposal files: none are in the repository (the proposal PDF lives outside it), so nothing was removed.
+
+**Browser verification: not yet done for this revision.** The verification machine's network policy blocks
+`cdn.jsdelivr.net` (Blockly), so the block lab cannot load there. The browser steps below still need a run in a
+normal browser: fresh load, build a stack, Run the real collision, Pause, Resume, Reset, Save project, Open it again.
+Dharun's browser checks from 2026-11-27 (further down) passed on the revision before this one; this commit changes
+no app code, only a script, a test and docs.
+
+**Handoff to Misora**
+- Setup and test commands: "Commands" below. One-line full check on a machine with the venv: `npm run check`.
+- Contract: [CONTRACT.md](CONTRACT.md). Storage and file format: [ARCHITECTURE.md](ARCHITECTURE.md).
+- Fixtures: `fixtures/ball-and-box.program.json` (program), `fixtures/ball-and-box.workspace.json` (what Example
+  loads), `fixtures/ball-and-box.expected.json`, `fixtures/ball-and-box.snapshots.json`,
+  `fixtures/ball-and-box.light-box.motionlab.json` (demo second run).
+- Baseline screenshots: `docs/baseline/desktop-1440x900.jpg` (also tablet and mobile), measurements in
+  [baseline/README.md](baseline/README.md).
+- Exact demo steps: [evidence/README.md](evidence/README.md#demo-steps-about-60-s).
+- Remaining known issues: "Known failures / open items" below, plus: browser pass pending (above); committed
+  `.venv/` and `.DS_Store`; the one unreproduced "edit then Run resumed the old session" report from 2026-11-27.
+
 ## Repo baseline (inspected 2026-11-27)
 
 - Git: branch `main`, commits `3e2c69e` (Flask demo) and `a43a3f3` (an earlier prototype). At the start of this
@@ -37,7 +87,7 @@ needs a server. Details and sources are in ARCHITECTURE.md.
 | `GET /static/js/simulation.js`, `/static/css/style.css` | 200 (`text/javascript`, `text/css`) |
 | `GET /lab` | **500, `TemplateNotFound: lab.html`** (template deleted). Fixed: page rebuilt |
 | `GET /fixtures/ball-and-box.program.json` | **404** (fixture deleted). Now 200 again |
-| `npm test` | not runnable (`package.json` deleted). Now 165/165 pass (+ 6 Python route tests) |
+| `npm test` | not runnable (`package.json` deleted). Now 165/165 pass (167 after Prompt 11) (+ 6 Python route tests) |
 
 ## Current state
 
@@ -79,7 +129,7 @@ Templates use `url_for('lab')` and `url_for('mini')`.
 | `fixtures/ball-and-box.snapshots.json`, `scripts/record-fixture.js` | real snapshots recorded headlessly (setup → impact → rest), and the recorder |
 | `fixtures/ball-and-box.editor.{workspace,program}.json` | a stack authored in the real editor (Blockly-generated ids, one disconnected block) and the exact program it must compile to |
 | `static/js/motionlab/outline.js` | text model of the Code Area for the keyboard stack list: stack in order, loose stacks, unit-labelled summaries |
-| `tests/{contract,engine,integrator,contacts,simulation,project-files,project-io,compile,view,frontend,outline,editor-fixture,session,demo}.test.js`, `tests/helpers.js` | 165 Node tests |
+| `tests/{contract,engine,integrator,contacts,simulation,project-files,project-io,compile,view,frontend,outline,editor-fixture,session,demo,gravity-check}.test.js`, `tests/helpers.js` | 167 Node tests (with `gravity-check`) |
 | `scripts/compare-box-mass.js`, `fixtures/ball-and-box.light-box.motionlab.json`, `docs/evidence/` | demo second run (box mass only), its project file, and the measured results and screenshots |
 | `tests/test_routes.py` | 6 Python tests: routes are read-only GETs, writes get 405, the route table matches ARCHITECTURE.md |
 | `package.json` | `"type": "module"`, `test` / `check` scripts |

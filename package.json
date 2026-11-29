@@ -12,6 +12,7 @@
     "fixture:record": "node scripts/record-fixture.js",
     "fixture:check": "node scripts/record-fixture.js --check",
     "test:server": ".venv/bin/python -m unittest discover -s tests -p \"test_*.py\"",
-    "demo:compare": "node scripts/compare-box-mass.js"
+    "demo:compare": "node scripts/compare-box-mass.js",
+    "evidence:gravity": "node scripts/check-gravity.js --write"
   }
 }

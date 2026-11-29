@@ -49,3 +49,29 @@ programs and the same post-collision velocities. The checked-in light-box file o
 3. Press **Reset**. Click the box's **mass** field, type `0.5`, press Enter.
 4. Press **Run** again. This time the ball keeps moving right behind a faster box (ball vx 1.167, box vx 2.667).
 5. Fallback: **Open…** `fixtures/ball-and-box.light-box.motionlab.json` for step 3.
+
+## Quantitative check: gravity-only motion vs closed form (Prompt 11, 2026-11-29)
+
+Reproduce: `npm run evidence:gravity` (writes [gravity-check.json](gravity-check.json)); `node scripts/check-gravity.js`
+prints the same table without writing. Guarded by `tests/gravity-check.test.js`. The revision is stored in the JSON.
+
+- Units SI. Fixed step DT = 1/120 s. Integrator: semi-implicit Euler (`v += a·DT`, then `x += v·DT`).
+- Inputs: gravity (0, −9.81) m/s²; one ball, r 0.25 m, 1 kg, starting at (0, 10) m with velocity (2, 3) m/s.
+  No floor contact before t = 1 s (the ball is still 7.8 m above the floor).
+- Expected: x = x₀ + vx·t, y = y₀ + vy₀·t − ½·g·t², vy = vy₀ − g·t.
+- Tolerances: velocity |error| ≤ 1e-9 m/s. Position |error| ≤ |g|·t·DT/2 + 1e-9 m. Semi-implicit Euler is exact for
+  velocity under constant acceleration, and its position trails the closed form by exactly g·t·DT/2, so the
+  tolerance states that known offset instead of hiding it. The second test checks the y error equals it to 1e-9 m.
+
+| t (s) | quantity | expected | measured | abs error | tolerance | pass |
+|---|---|---|---|---|---|---|
+| 0.25 | y (m) | 10.443437500 | 10.433218750 | 1.022e-2 | 1.022e-2 | yes |
+| 0.25 | vy (m/s) | 0.547500000 | 0.547500000 | 4.4e-16 | 1e-9 | yes |
+| 0.50 | y (m) | 10.273750000 | 10.253312500 | 2.044e-2 | 2.044e-2 | yes |
+| 0.50 | vy (m/s) | −1.905000000 | −1.905000000 | 6.7e-16 | 1e-9 | yes |
+| 1.00 | y (m) | 8.095000000 | 8.054125000 | 4.088e-2 | 4.088e-2 | yes |
+| 1.00 | vy (m/s) | −6.810000000 | −6.810000000 | 1.4e-14 | 1e-9 | yes |
+| 1.00 | x (m) | 2.000000000 | 2.000000000 | 2.2e-15 | 1e-9 | yes |
+
+**Result: all tolerances passed.** Read it honestly: velocities match the formula, and the height is low by 4.1 cm
+after 1 s, which is the integrator's known first-order error at this step size, not a bug.
