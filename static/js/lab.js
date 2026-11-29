@@ -8,6 +8,7 @@ import { drawScene } from './motionlab/renderer.js';
 import { outlineWorkspace } from './motionlab/outline.js';
 import { createSessionController, formatMetrics, prepareCanvas } from './motionlab/session.js';
 import { createProjectActions } from './motionlab/project-io.js';
+import { describeProblem, problemCount } from './motionlab/messages.js';
 
 const STORAGE_KEY = 'motionlab.workspace.v1';
 const EXAMPLE_URL = '/fixtures/ball-and-box.workspace.json';
@@ -21,6 +22,7 @@ const els = {
   status: $('status'), errors: $('errors'), bodies: $('bodies'), example: $('example'), clear: $('clear'),
   stackList: $('stackList'), looseList: $('looseList'), looseWrap: $('looseWrap'), stackCount: $('stackCount'),
   open: $('open'), save: $('save'), exportBtn: $('export'), fileInput: $('fileInput'),
+  runState: $('runState'), stageNote: $('stageNote'),
 };
 const ctx = els.canvas.getContext('2d');
 
@@ -53,15 +55,41 @@ function updatePlaybackButtons(status = state.session?.status) {
   els.pause.disabled = !s.running;
   for (const b of [els.step, els.reset, els.exportBtn]) b.disabled = !s.hasSession;
   els.run.lastChild.textContent = s.canResume ? ' Resume' : ' Run';
+  updateRunState(s);
+}
+
+/** The badge next to the clock: one word for what the simulation is doing, coloured by state. */
+function updateRunState(s = state.session?.status) {
+  const needsFix = state.compiled && !state.compiled.ok;
+  const [key, text] = needsFix ? ['error', 'Needs a fix']
+    : !s?.hasSession ? ['idle', 'No program']
+    : s.running ? ['running', 'Running']
+    : s.canResume ? ['paused', 'Paused']
+    : ['idle', 'Ready'];
+  els.runState.dataset.state = key;
+  els.runState.textContent = text;
+}
+
+/** A short note over the canvas, e.g. why nothing is drawn. Pass '' to hide it. */
+function setStageNote(text) {
+  els.stageNote.textContent = text;
+  els.stageNote.hidden = !text;
 }
 
 function showErrors(errors, warnings = []) {
   els.errors.replaceChildren(...[...errors, ...warnings.map((w) => ({ ...w, warning: true }))].map((e) => {
     const li = document.createElement('li');
     if (e.warning) li.className = 'warning';
+    const shown = describeProblem(e);
+    if (shown.block) {
+      const name = document.createElement('strong');
+      name.textContent = `${shown.block}: `;
+      li.append(name);
+    }
+    li.append(shown.text);
     const code = document.createElement('code');
-    code.textContent = e.code;
-    li.append(code, e.message);
+    code.textContent = shown.code; // kept for searching the docs (CONTRACT.md lists every code)
+    li.append(' ', code);
     if (e.blockId) {
       li.dataset.blockId = e.blockId;
       li.tabIndex = 0;
@@ -329,9 +357,12 @@ function compileNow() {
   if (!compiled.ok) {
     state.session.clear();
     const n = compiled.errors.length;
-    setStatus(`${note}${n} problem${n === 1 ? '' : 's'} to fix before running.`, 'error');
+    setStatus(`${note}${problemCount(n)} before running.`, 'error');
+    setStageNote(`${problemCount(n)} below, then the scene comes back.`);
+    updateRunState();
     return;
   }
+  setStageNote('');
   const loose = compiled.warnings.length;
   const looseNote = loose ? ` ${loose} loose stack${loose === 1 ? ' is' : 's are'} not connected and won't run.` : '';
   // A changed program gets a fresh session at tick 0; an unchanged one (e.g. the stack was only dragged around, or a
@@ -339,6 +370,7 @@ function compileNow() {
   const { fresh } = state.session.load(compiled.program);
   if (fresh) {
     const count = state.session.initial.bodies.length;
+    setStageNote(count ? '' : 'Nothing to draw yet. Add Create Ball or Create Box from Code Blocks below.');
     setStatus(note + (count ? `Ready: ${count} bod${count === 1 ? 'y' : 'ies'}. Press Run.` : 'Ready: the start stack is empty, so the scene has no bodies.') + looseNote);
   } else if (note || looseNote) {
     setStatus(`${note}The program did not change, so the current session continues.${looseNote}`);

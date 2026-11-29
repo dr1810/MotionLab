@@ -75,3 +75,14 @@ prints the same table without writing. Guarded by `tests/gravity-check.test.js`.
 
 **Result: all tolerances passed.** Read it honestly: velocities match the formula, and the height is low by 4.1 cm
 after 1 s, which is the integrator's known first-order error at this step size, not a bug.
+
+## Refined editor (Misora Prompt 2, 2026-11-29)
+
+Captured from a real run (Example → Run → Pause at tick 77, 0.642 s, just after the impact) in headless Chromium.
+Blockly here is a local **13.5.0** stand-in, because the capture machine cannot reach the CDN; the app itself pins
+12.3.1 (see [TRIAGE.md](../TRIAGE.md)).
+
+| File | What it shows |
+|---|---|
+| [refined-editor-1440-tick77.jpg](refined-editor-1440-tick77.jpg) | 1440×900: Paused badge by the clock, readout headers with units in brackets |
+| [refined-editor-375.jpg](refined-editor-375.jpg) | 375 px, full page: one column, stack-list buttons 40 px and the mini link 43 px tall, no sideways scroll |

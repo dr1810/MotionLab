@@ -260,3 +260,41 @@ body.lab #status.error { color: var(--error); }
 @media (prefers-reduced-motion: reduce) {
   .chip:hover:not([aria-disabled="true"]) { transform: none; }
 }
+
+/* ---------- refinement pass (Misora, Prompt 2) ---------- */
+/* State badge next to the clock: one word, coloured by what the simulation is doing. */
+.run-state {
+  margin-left: auto; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--rule); color: var(--ink-soft); background: #fff;
+}
+.run-state + .clock { margin-left: 0; }
+.run-state[data-state="running"] { color: #fff; background: var(--teal); border-color: var(--teal); }
+.run-state[data-state="running"]::before {
+  content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%;
+  background: #fff; vertical-align: 1px; animation: ml-pulse 1.2s ease-in-out infinite;
+}
+.run-state[data-state="paused"] { color: var(--amber); background: var(--amber-soft); border-color: #f3d19c; }
+.run-state[data-state="error"] { color: var(--error); background: var(--error-soft); border-color: #f1b8b1; }
+@keyframes ml-pulse { 50% { opacity: 0.35; } }
+
+/* Note over the canvas: why nothing (or only a dimmed scene) is drawn. */
+.stage-note {
+  position: absolute; left: 50%; top: 18px; transform: translateX(-50%); max-width: calc(100% - 32px);
+  margin: 0; padding: 7px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; text-align: center;
+  background: rgba(255, 253, 248, 0.94); color: var(--ink); border: 1px solid var(--rule); box-shadow: var(--shadow);
+}
+body.lab .stage-note { color: var(--ink); }
+
+/* Problems: lead with the block's name; the code is a small tag after the explanation. */
+.errors li strong { font-weight: 700; }
+.errors code { margin: 0 0 0 4px; padding: 0 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.6); }
+
+/* Bigger touch targets on touch screens and narrow layouts (stack-list buttons, the mini link). */
+@media (pointer: coarse), (max-width: 560px) {
+  .stack-list .act { min-width: 40px; height: 40px; font-size: 14px; }
+  .stack-list .item { padding-block: 10px; }
+  .minilink { display: inline-block; padding: 12px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .run-state[data-state="running"]::before { animation: none; }
+}
