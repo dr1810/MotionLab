@@ -1,0 +1,3 @@
+# Python bytecode cache (created by running app.py and the route tests)
+__pycache__/
+*.pyc
