@@ -1,0 +1,16 @@
+%%{init: {"theme": "neutral", "themeVariables": {"fontSize": "20px"}, "flowchart": {"nodeSpacing": 36, "rankSpacing": 46}}}%%
+flowchart TB
+  subgraph EDIT["1 · Build: blocks become a program"]
+    direction LR
+    T["Code Blocks tray<br/>blocks.js"] -->|"drag or Enter"| W["Code Area<br/>Blockly workspace"]
+    W -->|"serialization.save()"| J["Workspace JSON"]
+    J -->|"compileWorkspace()<br/>compile.js"| P["Program v1<br/>checked by contract.js"]
+  end
+  subgraph RUN["2 · Run: our engine, one 1/120 s tick at a time"]
+    direction LR
+    E["createSimulation()<br/>engine.js + collision.js"] -->|"step()"| S["Snapshot<br/>positions, velocities"]
+    S -->|"drawScene()<br/>renderer.js + view.js"| C["Canvas + readout"]
+  end
+  P --> E
+  X["session.js + playback.js<br/>Run · Pause · Reset · Step"] -.-> E
+  J <-->|"files.js + project-io.js"| F[".motionlab.json<br/>Save · Open"]

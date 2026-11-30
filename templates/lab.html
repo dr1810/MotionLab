@@ -61,10 +61,12 @@
         <section class="panel output" aria-labelledby="output-title">
             <header class="panel-head">
                 <h2 id="output-title"><span class="region-tag" aria-hidden="true">B</span>Simulation Output</h2>
+                <span id="runState" class="run-state" data-state="idle">Ready</span>
                 <span id="clock" class="clock" aria-label="Simulation time">tick 0 · 0.000 s</span>
             </header>
             <div class="stage-wrap">
                 <canvas id="stage" role="img" aria-label="Simulation: bodies drawn above the floor, with velocity arrows"></canvas>
+                <p id="stageNote" class="stage-note" hidden></p>
             </div>
             <div class="controls" role="group" aria-label="Playback">
                 <button type="button" class="play run" id="run"><span aria-hidden="true">▶</span> Run</button>
@@ -76,7 +78,7 @@
                 <div id="status" class="status" role="status" aria-live="polite">Loading…</div>
                 <ul id="errors" class="errors" aria-label="Problems"></ul>
                 <table class="readout" aria-label="Bodies">
-                    <thead><tr><th scope="col">body</th><th scope="col">x m</th><th scope="col">y m</th><th scope="col">vx m/s</th><th scope="col">vy m/s</th></tr></thead>
+                    <thead><tr><th scope="col">body</th><th scope="col">x (m)</th><th scope="col">y (m)</th><th scope="col">vx (m/s)</th><th scope="col">vy (m/s)</th></tr></thead>
                     <tbody id="bodies"></tbody>
                 </table>
             </div>
