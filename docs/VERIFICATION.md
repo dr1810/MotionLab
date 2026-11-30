@@ -8,7 +8,7 @@ demo evidence", parent `00f657c`). The deck uses this revision.
 | | |
 |---|---|
 | Browser | Headless Chromium (Playwright, preinstalled), fresh browser profile for every run, so `localStorage` starts empty |
-| Blockly | Local stand-in **13.5.0** (`blockly_compressed.js` + `blocks_compressed.js` + `msg/en.js` from google/blockly `gh-pages`), served at the CDN URL. The app pins **12.3.1**; the test machine cannot reach `cdn.jsdelivr.net`. See "Still to check" below |
+| Blockly | Local stand-in **13.5.0** (`blockly_compressed.js` + `blocks_compressed.js` + `msg/en.js` from google/blockly `gh-pages`), served at the CDN URL. The app pins **12.3.1**; the test machine cannot reach `cdn.jsdelivr.net`. The demo was rerun on the live site with 12.3.1, see "Live site check" below |
 | Server | `python3 app.py` (Flask 3.1.3, Python 3.13), http://127.0.0.1:5050 |
 | Node | 22.23.4 |
 
@@ -78,15 +78,17 @@ ball from the tray starts at (1, 2) m, clear of the Example ball; an invalid pro
 7. Fallback if the live site misbehaves: play `docs/evidence/demo-ball-and-box.mp4`, or **Open…**
    `fixtures/ball-and-box.light-box.motionlab.json` for step 4.
 
-## Still to check / remaining issues
+## Live site check (2026-11-30, after merging PR #2)
 
-- **Real Blockly 12.3.1.** Every browser result above used the 13.5.0 stand-in. Before the presentation, run the
-  demo steps once on the deployed site (it loads 12.3.1 from the CDN). Dharun's 2026-11-27 browser checks passed on
-  12.3.1. The refinements add calls to `block.unplug`, `block.dispose`, `block.inputList[].fieldRow[].getValue()`,
-  `block.setFieldValue` and `workspace.undo`; all are long-standing Blockly APIs present in 12.x, but they were only
-  exercised against 13.5.0 here.
-- **Vercel.** The live site (`motion-lab-bootcamp-final.vercel.app`) could not be opened from the test machine.
-  Check it serves the merged revision after the push.
+On https://motion-lab-bootcamp-final.vercel.app in Chrome, with the **real Blockly 12.3.1** from the CDN, `main` at
+`83edaa7`: the page shows the new state badge and `x (m)` headers; Example → Run → Pause gave box 1.333, ball −0.167
+m/s; Reset → click the box mass field, type 0.5, Enter → Run → Pause gave box 2.667, ball 1.167 m/s; ✕ on the start
+row kept the 5 blocks under it and Cmd+Z restored all 6. Example was reloaded afterwards.
+
+## Remaining issues
+
+- **Real Blockly 12.3.1.** The demo and the start-block fix were rechecked on the live site (section above); the
+  full 25-step pass used the 13.5.0 stand-in.
 - T6 (committed `.venv/`, `.DS_Store`) is left for Dharun ([TRIAGE.md](TRIAGE.md)).
 - Known engine limits, unchanged: no rotation, no friction, no continuous collision detection (fast thin bodies can
   pass through each other), contacts slower than 0.2 m/s don't bounce ([CONTRACT.md](CONTRACT.md)).

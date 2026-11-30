@@ -194,7 +194,7 @@ Checked against `ea78739` on 2026-11-29. ✅ = checked, ⬜ = do on the day.
 | Gravity numbers (slide 8) | `docs/evidence/gravity-check.json` | ✅ |
 | Collision numbers (slides 8, demo) | `npm run demo:compare` output | ✅ |
 | 178 tests | `npm test` on `ea78739` | ✅ |
-| Demo actions (script) | VERIFICATION.md browser pass | ✅ (13.5.0 stand-in) · ⬜ live site with 12.3.1 |
+| Demo actions (script) | VERIFICATION.md browser pass | ✅ (13.5.0 stand-in) · ✅ live site with 12.3.1, 2026-11-30 |
 | Fallback video plays | `docs/evidence/demo-ball-and-box.mp4`, 15.6 s, H.264 | ✅ |
 | Links on slide 10 | open both | ⬜ |
 | Speculative claims removed | no performance, accuracy-in-general, or user-result claims; next steps marked future | ✅ |
