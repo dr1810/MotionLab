@@ -1,10 +1,12 @@
 // MotionLab engine: interprets a program v1 into a deterministic 2D scene and steps it.
 // Pure JavaScript, no physics library (no Matter.js) and no browser APIs: SI units, +x right, +y up,
-// body-centered positions, axis-aligned boxes and circles, no rotation, no friction. The caller owns
-// frame timing; each step() advances exactly DT. Spec: docs/CONTRACT.md
+// body-centered positions, boxes and circles. Optional extras, all off unless a block turns them on:
+// friction (Set Friction), linear air resistance (Set Air Resistance) and rotation per body (Allow Rotation).
+// With all three off, every step does exactly the same arithmetic as before they existed.
+// The caller owns frame timing; each step() advances exactly DT. Spec: docs/CONTRACT.md
 
 import { DT, FLOOR_Y, DEFAULT_GRAVITY, ProgramError, validateProgram } from './contract.js';
-import { contactBetween, floorContact, halfExtents } from './collision.js';
+import { contactBetween, contactManifold, floorContact, floorManifold, halfExtents, isTilted } from './collision.js';
 
 // Restitution rule: a contact closing at speed s (relative normal velocity at contact time, after this step's
 // integration) separates at e * s, where e = max(eA, eB) for two bodies and the body's own e against the floor.
@@ -19,7 +21,8 @@ export const POSITION_ITERATIONS = 4;
 const BODY_CORRECTION = 0.8; // share of body-body overlap removed per pass
 const BODY_SLOP = 0.0005; // m of body-body overlap tolerated
 /** The floor as an immovable contact partner. */
-const FLOOR = Object.freeze({ vx: 0, vy: 0, restitution: 0 });
+const FLOOR = Object.freeze({ vx: 0, vy: 0, omega: 0, restitution: 0 });
+const DEG = Math.PI / 180;
 
 function makeBody(cmd, shape) {
   const circle = shape === 'circle';
@@ -39,7 +42,16 @@ function makeBody(cmd, shape) {
     static: cmd.static,
     fx: 0, // one-tick force (N): applied by the first step, then cleared; reset() restores it
     fy: 0,
+    angle: 0, // rad, counterclockwise
+    omega: 0, // rad/s, counterclockwise
+    rotates: false, // set by Allow Rotation
+    invI: 0, // 1 / moment of inertia about the center; 0 = never turns
   };
+}
+
+/** Moment of inertia about the center (kg·m²): solid disc or solid rectangle. */
+function inertia(b) {
+  return b.shape === 'circle' ? 0.5 * b.mass * b.radius * b.radius : (b.mass * (b.width * b.width + b.height * b.height)) / 12;
 }
 
 /**
@@ -66,6 +78,20 @@ const COMMAND_HANDLERS = Object.freeze({
     body.fx += cmd.fx;
     body.fy += cmd.fy;
   },
+  setFriction(scene, cmd) {
+    scene.friction = cmd.mu; // the last one wins
+  },
+  setAirResistance(scene, cmd) {
+    scene.drag = cmd.b; // the last one wins
+  },
+  setRotation(scene, cmd) {
+    const body = scene.get(cmd.id); // the last one wins
+    body.angle = cmd.angle * DEG;
+    if (body.static) return; // static bodies can be tilted (a ramp) but never turn
+    body.omega = cmd.spin * DEG;
+    body.rotates = true;
+    body.invI = 1 / inertia(body);
+  },
 });
 
 /**
@@ -76,6 +102,8 @@ function compileScene(program) {
   const byId = new Map();
   const scene = {
     gravity: { x: DEFAULT_GRAVITY.x, y: DEFAULT_GRAVITY.y },
+    friction: 0,
+    drag: 0,
     bodies: [],
     add(body) {
       this.bodies.push(body);
@@ -87,61 +115,170 @@ function compileScene(program) {
     if (!Object.prototype.hasOwnProperty.call(COMMAND_HANDLERS, cmd.op)) throw new Error(`unvalidated op ${cmd.op}`);
     COMMAND_HANDLERS[cmd.op](scene, cmd);
   }
-  return { gravity: scene.gravity, bodies: scene.bodies };
+  return { gravity: scene.gravity, friction: scene.friction, drag: scene.drag, bodies: scene.bodies };
 }
 
 const cloneBodies = (bodies) => bodies.map((b) => ({ ...b }));
 const clean = (n) => (n === 0 ? 0 : n); // normalize -0 so snapshots compare and serialize cleanly
 
 const invMass = (b) => (b === FLOOR ? 0 : b.invMass);
+const invInertia = (b) => (b === FLOOR ? 0 : b.invI);
+/** Lever-arm cross product r × n for a contact point p on body b (exactly 0 for a circle: its normal passes through the center). */
+const leverN = (b, p, nx, ny) => (b === FLOOR || b.shape === 'circle' ? 0 : (p.x - b.x) * ny - (p.y - b.y) * nx);
+/**
+ * Lever arm r × t along the tangent t = (-ny, nx). For a circle r = ±radius·n (+ for the first body of the pair,
+ * whose surface faces along n), so r × t = ±radius exactly.
+ */
+function leverT(b, p, nx, ny, sideSign) {
+  if (b === FLOOR) return 0;
+  if (b.shape === 'circle') return sideSign * b.radius;
+  return (p.x - b.x) * nx + (p.y - b.y) * ny;
+}
+/** Does this pair need contact points (something can turn, or a box is tilted)? */
+const needsPoints = (a, b) => invInertia(a) !== 0 || invInertia(b) !== 0 || isTilted(a) || isTilted(b);
 
 /**
  * Collect this step's contacts (body pairs in creation order, then the floor) after integration.
  * Each contact fixes its target separation speed from the velocities before solving, so a bounce
  * survives being solved together with other contacts (e.g. a ball landing on a box that rests on the floor).
+ * Pairs where nothing can turn and no box is tilted get one contact through the centers, exactly as before rotation
+ * existed. Other pairs get one contact per manifold point, with lever arms so pushes and friction make bodies spin.
  */
-function collectContacts(bodies) {
+function collectContacts(bodies, warm) {
   const contacts = [];
-  const add = (a, b, nx, ny) => {
+  // rnA/rnB: r × n and rtA/rtB: r × t for each body's lever arm to the contact point (0 when nothing turns).
+  const add = (a, b, nx, ny, rnA = 0, rnB = 0, rtA = 0, rtB = 0) => {
     const ia = invMass(a);
     const ib = invMass(b);
-    if (ia + ib === 0) return;
-    const vn0 = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    const iIa = invInertia(a);
+    const iIb = invInertia(b);
+    const kn = ia + ib + iIa * rnA * rnA + iIb * rnB * rnB;
+    if (kn === 0) return;
+    const kt = ia + ib + iIa * rtA * rtA + iIb * rtB * rtB;
+    const vn0 = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + b.omega * rnB - a.omega * rnA;
     const e = Math.max(a.restitution, b.restitution);
-    contacts.push({ a, b, ia, ib, nx, ny, target: vn0 < -REST_SPEED ? -e * vn0 : 0, impulse: 0 });
+    contacts.push({ a, b, ia, ib, iIa, iIb, nx, ny, rnA, rnB, rtA, rtB, kn, kt, target: vn0 < -REST_SPEED ? -e * vn0 : 0, impulse: 0, tangent: 0 });
+  };
+  const addPoints = (a, b, m) => {
+    const first = contacts.length;
+    m.points.forEach((p, k) => {
+      const before = contacts.length;
+      add(a, b, m.nx, m.ny, leverN(a, p, m.nx, m.ny), leverN(b, p, m.nx, m.ny), leverT(a, p, m.nx, m.ny, 1), leverT(b, p, m.nx, m.ny, -1));
+      if (contacts.length === before) return;
+      const c = contacts[before];
+      c.key = `${a === FLOOR ? '' : a.id}|${b.id}|${p.feature ?? k}`;
+      // Warm start a resting contact with last step's impulses, so stacks settle instead of jittering.
+      const prev = warm.get(c.key);
+      if (prev && c.target === 0) {
+        c.impulse = prev.n;
+        c.tangent = prev.t;
+      }
+    });
+    // Two points on one face: the solver alternates which goes first, so neither corner is always favored.
+    if (contacts.length - first === 2) contacts[first].pairedWithNext = true;
   };
   for (let i = 0; i < bodies.length; i++) {
     for (let j = i + 1; j < bodies.length; j++) {
-      const c = contactBetween(bodies[i], bodies[j]);
-      if (c) add(bodies[i], bodies[j], c.nx, c.ny);
+      const a = bodies[i];
+      const b = bodies[j];
+      if (needsPoints(a, b)) {
+        const m = contactManifold(a, b);
+        if (m) addPoints(a, b, m);
+      } else {
+        const c = contactBetween(a, b);
+        if (c) add(a, b, c.nx, c.ny);
+      }
     }
   }
   for (const b of bodies) {
-    if (!b.static && floorContact(b)) add(FLOOR, b, 0, 1);
+    if (b.static) continue;
+    if (needsPoints(FLOOR, b)) {
+      const m = floorManifold(b);
+      if (m) addPoints(FLOOR, b, m);
+    } else if (floorContact(b)) {
+      add(FLOOR, b, 0, 1);
+    }
+  }
+  for (const c of contacts) {
+    if (c.impulse || c.tangent) applyContactImpulse(c, c.impulse, c.tangent);
   }
   return contacts;
 }
 
-/** One sequential-impulse pass. Accumulated impulse per contact is clamped >= 0 (contacts only push). */
-function solveVelocities(contacts) {
-  for (const c of contacts) {
+/** Apply a normal impulse jn and a tangent impulse jt at contact c (a gets the negative). */
+function applyContactImpulse(c, jn, jt) {
+  const { a, b, ia, ib, nx, ny } = c;
+  const px = jn * nx - jt * ny;
+  const py = jn * ny + jt * nx;
+  if (ia) {
+    a.vx -= px * ia;
+    a.vy -= py * ia;
+  }
+  b.vx += px * ib;
+  b.vy += py * ib;
+  if (c.iIa) a.omega -= (jn * c.rnA + jt * c.rtA) * c.iIa;
+  if (c.iIb) b.omega += (jn * c.rnB + jt * c.rtB) * c.iIb;
+}
+
+/**
+ * One sequential-impulse pass. Accumulated normal impulse per contact is clamped >= 0 (contacts only push).
+ * With friction mu > 0, the accumulated tangent impulse is then clamped to |jt| <= mu * jn (Coulomb's law).
+ */
+function solveVelocities(contacts, mu, pass) {
+  const flip = pass % 2 === 1;
+  for (let i = 0; i < contacts.length; i++) {
+    if (flip && contacts[i].pairedWithNext) {
+      solveContact(contacts[i + 1], mu);
+      solveContact(contacts[i], mu);
+      i += 1;
+    } else {
+      solveContact(contacts[i], mu);
+    }
+  }
+}
+
+/** Normal impulse (clamped >= 0), then friction (clamped to the Coulomb cone) for one contact. */
+function solveContact(c, mu) {
+  {
     const { a, b, ia, ib, nx, ny } = c;
-    const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-    const total = Math.max(c.impulse + (c.target - vn) / (ia + ib), 0);
+    const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny + b.omega * c.rnB - a.omega * c.rnA;
+    const total = Math.max(c.impulse + (c.target - vn) / c.kn, 0);
     const j = total - c.impulse;
     c.impulse = total;
-    if (j === 0) continue;
-    if (ia) {
-      a.vx -= j * ia * nx;
-      a.vy -= j * ia * ny;
+    if (j !== 0) {
+      if (ia) {
+        a.vx -= j * ia * nx;
+        a.vy -= j * ia * ny;
+      }
+      b.vx += j * ib * nx;
+      b.vy += j * ib * ny;
+      if (c.iIa) a.omega -= j * c.rnA * c.iIa;
+      if (c.iIb) b.omega += j * c.rnB * c.iIb;
     }
-    b.vx += j * ib * nx;
-    b.vy += j * ib * ny;
+    if (mu > 0) {
+      const tx = -ny;
+      const ty = nx;
+      const vt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty + b.omega * c.rtB - a.omega * c.rtA;
+      const max = mu * c.impulse;
+      const tTotal = Math.max(-max, Math.min(max, c.tangent - vt / c.kt));
+      const jt = tTotal - c.tangent;
+      c.tangent = tTotal;
+      if (jt !== 0) {
+        if (ia) {
+          a.vx -= jt * ia * tx;
+          a.vy -= jt * ia * ty;
+        }
+        b.vx += jt * ib * tx;
+        b.vy += jt * ib * ty;
+        if (c.iIa) a.omega -= jt * c.rtA * c.iIa;
+        if (c.iIb) b.omega += jt * c.rtB * c.iIb;
+      }
+    }
   }
 }
 
 /** Push overlapping bodies apart (split by inverse mass), then put every dynamic body back on or above the floor. */
-function correctPositions(bodies) {
+function correctPositions(bodies, pass) {
   for (let i = 0; i < bodies.length; i++) {
     for (let j = i + 1; j < bodies.length; j++) {
       const a = bodies[i];
@@ -149,6 +286,10 @@ function correctPositions(bodies) {
       const ia = invMass(a);
       const ib = invMass(b);
       if (ia + ib === 0) continue;
+      if (needsPoints(a, b)) {
+        correctAtPoints(a, b, contactManifold(a, b), pass, false);
+        continue;
+      }
       const c = contactBetween(a, b);
       if (!c) continue;
       const corr = (Math.max(c.depth - BODY_SLOP, 0) * BODY_CORRECTION) / (ia + ib);
@@ -159,7 +300,41 @@ function correctPositions(bodies) {
     }
   }
   for (const b of bodies) {
-    if (!b.static && floorContact(b)) b.y = FLOOR_Y + halfExtents(b).hy;
+    if (b.static) continue;
+    if (b.invI) correctAtPoints(FLOOR, b, floorManifold(b), pass);
+    if (floorContact(b)) b.y = FLOOR_Y + halfExtents(b).hy;
+  }
+}
+
+/**
+ * Position correction for a manifold where something can turn: push apart at each contact point in proportion to
+ * inverse mass. Against the floor (turn = true) the push also turns the body, so a sunk corner is lifted by tipping
+ * as well as sliding. Between two bodies it only slides them apart: turning there makes a loaded box tilt a little
+ * every step, and a box resting on a corner rocks.
+ */
+function correctAtPoints(a, b, m, pass, turn = true) {
+  if (!m) return;
+  const share = 1 / m.points.length;
+  const points = pass % 2 === 1 ? [...m.points].reverse() : m.points; // alternate, like the velocity solver
+  for (const p of points) {
+    const ia = invMass(a);
+    const ib = invMass(b);
+    const iIa = turn ? invInertia(a) : 0;
+    const iIb = turn ? invInertia(b) : 0;
+    const rnA = leverN(a, p, m.nx, m.ny);
+    const rnB = leverN(b, p, m.nx, m.ny);
+    const k = ia + ib + iIa * rnA * rnA + iIb * rnB * rnB;
+    if (k === 0) continue;
+    const P = (Math.max(p.depth - BODY_SLOP, 0) * BODY_CORRECTION * share) / k;
+    if (P === 0) continue;
+    if (ia) {
+      a.x -= m.nx * P * ia;
+      a.y -= m.ny * P * ia;
+    }
+    if (iIa) a.angle -= P * rnA * iIa;
+    b.x += m.nx * P * ib;
+    b.y += m.ny * P * ib;
+    if (iIb) b.angle += P * rnB * iIb;
   }
 }
 
@@ -171,6 +346,8 @@ function bodySnapshot(b) {
     velocity: { x: clean(b.vx), y: clean(b.vy) },
     dimensions: b.shape === 'circle' ? { radius: b.radius } : { width: b.width, height: b.height },
     static: b.static,
+    // Only bodies that can turn or are tilted report a rotation, so scenes without rotation snapshot as before.
+    ...(b.rotates || b.angle !== 0 ? { rotation: { angle: clean(b.angle / DEG), spin: clean(b.omega / DEG) } } : {}),
   };
 }
 
@@ -186,9 +363,10 @@ export function createSimulation(program) {
   if (!ok) throw new ProgramError(errors);
 
   const initial = compileScene(program);
-  const gravity = initial.gravity;
+  const { gravity, friction, drag } = initial;
   let bodies;
   let tick;
+  let warm; // contact key -> last step's { n, t } impulses (contact-point path only)
 
   function snapshot() {
     return { tick, time: tick * DT, bodies: bodies.map(bodySnapshot) };
@@ -197,6 +375,7 @@ export function createSimulation(program) {
   function reset() {
     bodies = cloneBodies(initial.bodies);
     tick = 0;
+    warm = new Map();
     return snapshot();
   }
 
@@ -209,15 +388,25 @@ export function createSimulation(program) {
       const ay = gravity.y + b.fy * b.invMass;
       b.vx += ax * DT;
       b.vy += ay * DT;
+      if (drag > 0) {
+        // Air resistance F = -b·v, taken implicitly (v_new = (v + a·dt) / (1 + (b/m)·dt)) so it is stable for any
+        // b and m; the terminal speed is exactly |g| m / b.
+        const k = 1 + drag * b.invMass * DT;
+        b.vx /= k;
+        b.vy /= k;
+      }
       b.x += b.vx * DT;
       b.y += b.vy * DT;
+      if (b.invI) b.angle += b.omega * DT;
       // One-tick forces live for this step only.
       b.fx = 0;
       b.fy = 0;
     }
-    const contacts = collectContacts(bodies);
-    for (let pass = 0; pass < SOLVER_ITERATIONS; pass++) solveVelocities(contacts);
-    for (let pass = 0; pass < POSITION_ITERATIONS; pass++) correctPositions(bodies);
+    const contacts = collectContacts(bodies, warm);
+    for (let pass = 0; pass < SOLVER_ITERATIONS; pass++) solveVelocities(contacts, friction, pass);
+    warm = new Map();
+    for (const c of contacts) if (c.key) warm.set(c.key, { n: c.impulse, t: c.tangent });
+    for (let pass = 0; pass < POSITION_ITERATIONS; pass++) correctPositions(bodies, pass);
     tick += 1; // time is always derived as tick * DT, never accumulated
     return snapshot();
   }

@@ -8,7 +8,7 @@ test('constants', () => {
   assert.equal(PROGRAM_VERSION, 1);
   assert.equal(DT, 1 / 120);
   assert.equal(FLOOR_Y, 0);
-  assert.deepEqual(Object.keys(OPS), ['createCircle', 'createBox', 'setGravity', 'setVelocity', 'applyForce']);
+  assert.deepEqual(Object.keys(OPS), ['createCircle', 'createBox', 'setGravity', 'setVelocity', 'applyForce', 'setFriction', 'setAirResistance', 'setRotation']);
 });
 
 test('canonical fixture is valid', () => {

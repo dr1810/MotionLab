@@ -13,6 +13,9 @@ export const BLOCK_TYPES = Object.freeze({
   motionlab_set_gravity: { op: 'setGravity', fields: { X: 'x', Y: 'y' } },
   motionlab_set_velocity: { op: 'setVelocity', fields: { ID: 'id', VX: 'vx', VY: 'vy' } },
   motionlab_apply_force: { op: 'applyForce', fields: { ID: 'id', FX: 'fx', FY: 'fy' } },
+  motionlab_set_friction: { op: 'setFriction', fields: { MU: 'mu' } },
+  motionlab_set_air_resistance: { op: 'setAirResistance', fields: { B: 'b' } },
+  motionlab_allow_rotation: { op: 'setRotation', fields: { ID: 'id', ANGLE: 'angle', SPIN: 'spin' } },
 });
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -36,6 +39,9 @@ export const BLOCK_LABELS = Object.freeze({
   motionlab_set_gravity: 'Set Gravity',
   motionlab_set_velocity: 'Set Initial Velocity',
   motionlab_apply_force: 'Apply Force',
+  motionlab_set_friction: 'Set Friction',
+  motionlab_set_air_resistance: 'Set Air Resistance',
+  motionlab_allow_rotation: 'Allow Rotation',
 });
 
 const chainLength = (head) => {

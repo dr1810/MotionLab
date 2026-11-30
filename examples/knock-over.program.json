@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "op": "createBox",
+      "blockId": "knock-over-1",
+      "id": "box",
+      "x": 3,
+      "y": 1,
+      "width": 0.4,
+      "height": 2,
+      "mass": 1,
+      "restitution": 0,
+      "static": false
+    },
+    {
+      "op": "setRotation",
+      "blockId": "knock-over-2",
+      "id": "box",
+      "angle": 0,
+      "spin": 0
+    },
+    {
+      "op": "createCircle",
+      "blockId": "knock-over-3",
+      "id": "ball",
+      "x": 0,
+      "y": 1.8,
+      "radius": 0.15,
+      "mass": 1,
+      "restitution": 0,
+      "static": false
+    },
+    {
+      "op": "setVelocity",
+      "blockId": "knock-over-4",
+      "id": "ball",
+      "vx": 8,
+      "vy": 0
+    },
+    {
+      "op": "setFriction",
+      "blockId": "knock-over-5",
+      "mu": 0.5
+    }
+  ]
+}

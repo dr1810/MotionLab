@@ -91,6 +91,30 @@ export function drawScene(ctx, snapshot, view, opts = {}) {
       ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      if (b.rotation) {
+        // A spoke from the center to the rim, so a turning ball visibly turns.
+        const a = (b.rotation.angle * Math.PI) / 180;
+        const rim = view.toCanvas(b.position.x + Math.cos(a) * b.dimensions.radius, b.position.y + Math.sin(a) * b.dimensions.radius);
+        ctx.beginPath();
+        ctx.moveTo(c.x, c.y);
+        ctx.lineTo(rim.x, rim.y);
+        ctx.stroke();
+      }
+    } else if (b.rotation && b.rotation.angle !== 0) {
+      // Tilted box: draw its four corners as a polygon (canvas y points down, so go through view.toCanvas).
+      const a = (b.rotation.angle * Math.PI) / 180;
+      const hw = b.dimensions.width / 2;
+      const hh = b.dimensions.height / 2;
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const corners = [[hw, hh], [-hw, hh], [-hw, -hh], [hw, -hh]].map(([u, v]) => view.toCanvas(b.position.x + u * cos - v * sin, b.position.y + u * sin + v * cos));
+      halfH = Math.max(...corners.map((p) => c.y - p.y));
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (const p of corners.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else {
       const w = view.length(b.dimensions.width);
       const h = view.length(b.dimensions.height);
