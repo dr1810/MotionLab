@@ -31,7 +31,7 @@ test('block fields match the compiler mapping and the contract limits', () => {
     for (const a of args) {
       const kind = OPS[op][fields[a.name]];
       if (kind === 'boolean') assert.equal(a.type, 'field_checkbox');
-      else if (kind === 'bodyId' || kind === 'bodyRef') assert.equal(a.type, 'field_input');
+      else if (kind === 'bodyId' || kind === 'bodyRef' || kind === 'anyBodyRef') assert.equal(a.type, 'field_input');
       else {
         assert.equal(a.type, 'field_number', `${def.type}.${a.name}`);
         assert.deepEqual([a.min, a.max], [...LIMITS[kind]], `${def.type}.${a.name}`);

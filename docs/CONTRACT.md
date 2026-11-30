@@ -28,8 +28,14 @@ All modules are ES modules with no dependencies. They run unchanged in Node ≥ 
 
 - Physics: SI units (m, s, kg, N). +x right, +y up. Positions are body centers.
 - A static, infinite floor at world `y = FLOOR_Y = 0`. The floor is **not** a body and never appears in `bodies`.
-- Bodies are circles or axis-aligned boxes. No rotation and no friction (a body sliding on the floor or on a box keeps
-  its horizontal speed).
+- Bodies are circles or boxes. Three extras are **off unless a block turns them on**, and with all three off the engine
+  does exactly the same arithmetic as before they existed (the recorded fixture is unchanged):
+  - **Friction** (`setFriction`): one Coulomb coefficient μ for every contact, floor included. Default 0: a body
+    sliding on the floor or on a box keeps its horizontal speed.
+  - **Air resistance** (`setAirResistance`): a linear drag force `F = −b·v` on every dynamic body. Default 0.
+  - **Rotation** (`setRotation`, shown as **Allow Rotation**): per body. Only bodies named by this block turn; every
+    other body stays upright, whatever hits it. A static body can be tilted (a ramp) but never turns.
+- Angles are in **degrees, counterclockwise**, in programs and snapshots; spin is in degrees per second.
 - Canvas: CSS pixels, +y down. The canvas uses its own meter→pixel transform from `view.js`.
 
 ### Playback (session controller)
@@ -76,6 +82,9 @@ re-run per tick.
 | `setGravity` | `x, y` | sets gravity (m/s²); the last one wins; default `{0, -9.81}` |
 | `setVelocity` | `id, vx, vy` | sets the initial velocity of a dynamic body created above it; the last one wins |
 | `applyForce` | `id, fx, fy` | adds a force (N) to a dynamic body created above it. Forces for the same body **add up** and act **during the first physics tick only** (an impulse of `F·DT`). `reset()` restores them, so they act again on the first tick after reset |
+| `setFriction` | `mu` | sets the friction coefficient for every contact; the last one wins; default 0 |
+| `setAirResistance` | `b` | sets the drag coefficient (kg/s) for every dynamic body; the last one wins; default 0 |
+| `setRotation` | `id, angle, spin` | lets a body created above it turn, starting at `angle` (°) with `spin` (°/s); the last one for a body wins. On a **static** body it only tilts it: `spin` must be 0 |
 
 - `blockId`: non-empty string, ≤ 64 chars, unique within the program. For a program compiled from blocks it is the
   Blockly block id.
@@ -96,9 +105,14 @@ re-run per tick.
 | gravity `x`, `y` | −100 … 100 m/s² |
 | `vx`, `vy` | −1000 … 1000 m/s |
 | `fx`, `fy` | −100000 … 100000 N |
+| `mu` | 0 … 2 |
+| `b` | 0 … 1000 kg/s |
+| `angle` | −360 … 360 ° |
+| `spin` | −3600 … 3600 °/s |
 
 Numbers must be JSON numbers and finite (`"1"`, `null`, `NaN`, `Infinity` are rejected). A body may not start below
-the floor (`y - radius` or `y - height/2` < 0). Touching it is fine. Overlapping bodies at start are allowed; the
+the floor (`y - radius` or `y - height/2` < 0; for a box with a `setRotation` angle, the half height of its tilted
+outline, `|w/2·sin θ| + |h/2·cos θ|`, with 1e-9 m allowed for rounding). Touching it is fine. Overlapping bodies at start are allowed; the
 solver pushes them apart.
 
 ### Empty and invalid programs
@@ -121,7 +135,8 @@ Messages are actionable: each names the block (`op (command N)`), what is wrong 
 or `… there is no body "bal". Bodies created above: ball, box.` The UI shows `message` as is.
 
 **Static targets (defined behaviour):** `setVelocity` or `applyForce` aimed at a static body is a `STATIC_BODY` error
-on that block ("Untick static … or remove this block"). It is rejected, never silently ignored.
+on that block ("Untick static … or remove this block"). It is rejected, never silently ignored. `setRotation` may name
+a static body (to tilt it), but a non-zero `spin` on a static body is a `STATIC_BODY` error.
 
 **Order:** commands run top to bottom. A body must be created above any block that names it. `setGravity` may come
 anywhere (the last one wins). For one body, `setVelocity` and `applyForce` may come in either order: the velocity
@@ -182,6 +197,9 @@ sim.reset();    // back to the compiled initial scene, tick 0, forces re-armed; 
 }
 ```
 
+- A body that can turn (named by `setRotation`) or is tilted also has `"rotation": {"angle": <°>, "spin": <°/s>}`.
+  Other bodies have no `rotation` key, so snapshots of scenes without rotation are unchanged. The angle is not
+  wrapped: two full turns read 720.
 - `time` is `tick * DT`, computed rather than accumulated, so it never drifts. `bodies` are in creation order. `-0` is
   normalized to `0`.
 - The simulation copies what it needs; later changes to the `program` object have no effect.
@@ -191,20 +209,33 @@ sim.reset();    // back to the compiled initial scene, tick 0, forces re-armed; 
 
 1. Dynamic bodies, in creation order: `a = g + F·invMass`, `v += a·DT`, then `x += v·DT` (semi-implicit Euler).
    Static bodies have `invMass = 0` and are skipped. The one-tick force `F` is cleared after this step, and
-   `reset()` restores it.
+   `reset()` restores it. With air resistance `b > 0`, the velocity is then divided by `1 + (b/m)·DT` before the
+   position update (implicit drag: stable for any `b` and `m`, terminal speed exactly `|g|·m/b`). A body that can
+   turn then does `angle += spin·DT`.
 2. Collect contacts: body pairs in creation order, then floor contacts. Each contact's target separation speed is
    set by the restitution rule below.
 3. Eight sequential-impulse passes over all contacts. Each impulse is split by inverse mass, and the accumulated
    impulse per contact is clamped at ≥ 0, so contacts only push. Contacts that are already separating get no impulse.
+   With friction μ > 0, each contact then gets a tangent impulse that stops sliding at the contact point, with the
+   accumulated tangent impulse clamped to `|jt| ≤ μ·jn` (Coulomb). A sliding box on flat ground slows by `μ·g`.
 4. Four position-correction passes: body overlaps are pushed apart by 80% per pass beyond a 0.5 mm slop, split by
    inverse mass (static bodies never move; the center of mass of two dynamic bodies is unchanged). Then an exact
    floor clamp, so no dynamic body ever ends a step below the floor.
 
 Cost per step is bounded: at most (8 + 4) passes over ≤ 32·31/2 pairs plus 32 floor checks.
 
+**When something can turn or is tilted.** A pair where either body can turn, or either box is tilted, uses contact
+**points** instead of one contact through the centers (`contactManifold`, `floorManifold`): up to two points for two
+faces resting on each other, one for a corner or a circle. Each point gets its own contact with lever arms, so a push
+or friction away from the center changes the spin (inertia: disc `½·m·r²`, box `m·(w² + h²)/12`). Three details keep
+resting bodies still: the two points of a face are solved in alternating order each pass; resting point contacts are
+warm-started with last step's impulses (keyed by body pair and corner); and position correction at points turns a
+body only against the floor (between two bodies it only slides them apart). Pairs where nothing can turn and no box
+is tilted take the original single-contact path, unchanged.
+
 ### Contacts (`collision.js`)
 
-Bodies never rotate. A contact is `{ nx, ny, depth }`: `(nx, ny)` is a unit normal pointing **from the first body to
+Without rotation, a contact is `{ nx, ny, depth }`: `(nx, ny)` is a unit normal pointing **from the first body to
 the second** (from the floor upward for floor contacts), and `depth > 0` is the penetration along it. Touching
 (depth exactly 0) is not a contact. Swapping the two bodies negates the normal and keeps the depth.
 
@@ -215,6 +246,9 @@ the second** (from the floor upward for floor contacts), and `depth > 0` is the 
 | box–circle, center outside the box | from the closest point on the box to the circle center; depth `r − distance` (a corner gives a diagonal normal) |
 | box–circle, **center inside the box** | out through the nearest face; depth `r + distance to that face`. **Tie:** y face. Zero offset points `+x`/`+y` |
 | floor–body | `(0, 1)`, depth `0 − (y − half height)` (radius for circles) |
+| box–box, either **tilted** | separating-axis test over both boxes' axes (least overlap; ties keep the first box's axis), then the other box's most opposed face is clipped to the reference face: one or two points |
+| box (tilted)–circle | the axis-aligned box–circle rule in the box's own frame, normal rotated back; point on the circle surface |
+| floor–tilted box | every corner below the floor is a point, depth `0 − corner y` |
 
 ### Restitution rule
 
@@ -267,6 +301,9 @@ import) and returns `{ ok, program, errors, warnings }`.
 | `motionlab_set_gravity` | Set Gravity | `setGravity` | `X Y` (m/s²) |
 | `motionlab_set_velocity` | Set Initial Velocity | `setVelocity` | `ID`, `VX VY` (m/s) |
 | `motionlab_apply_force` | Apply Force | `applyForce` | `ID`, `FX FY` (N, first tick) |
+| `motionlab_set_friction` | Set Friction | `setFriction` | `MU` (no unit) |
+| `motionlab_set_air_resistance` | Set Air Resistance | `setAirResistance` | `B` (kg/s) |
+| `motionlab_allow_rotation` | Allow Rotation | `setRotation` | `ID`, `ANGLE` (°), `SPIN` (°/s) |
 
 Blocks are only ever serialized to this JSON. No JavaScript is generated from blocks or evaluated
 (`tests/editor-fixture.test.js` checks the source for `eval`, `Function` and Blockly generators).

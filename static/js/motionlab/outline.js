@@ -25,6 +25,12 @@ export function describeBlock(block) {
       return `${label} of ${name(f.ID)}: (${num(f.VX)}, ${num(f.VY)}) m/s`;
     case 'motionlab_apply_force':
       return `${label} to ${name(f.ID)}: (${num(f.FX)}, ${num(f.FY)}) N`;
+    case 'motionlab_set_friction':
+      return `${label} μ = ${num(f.MU)}`;
+    case 'motionlab_set_air_resistance':
+      return `${label} b = ${num(f.B)} kg/s`;
+    case 'motionlab_allow_rotation':
+      return `${label} of ${name(f.ID)}: start ${num(f.ANGLE)}°, spin ${num(f.SPIN)}°/s`;
     default:
       return label;
   }

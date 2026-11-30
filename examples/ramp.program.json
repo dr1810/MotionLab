@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "op": "createBox",
+      "blockId": "ramp-1",
+      "id": "ramp",
+      "x": 1,
+      "y": 1.6,
+      "width": 6,
+      "height": 0.4,
+      "mass": 1,
+      "restitution": 0,
+      "static": true
+    },
+    {
+      "op": "setRotation",
+      "blockId": "ramp-2",
+      "id": "ramp",
+      "angle": 20,
+      "spin": 0
+    },
+    {
+      "op": "createBox",
+      "blockId": "ramp-3",
+      "id": "block",
+      "x": 2.7255,
+      "y": 2.7069,
+      "width": 0.5,
+      "height": 0.5,
+      "mass": 1,
+      "restitution": 0,
+      "static": false
+    },
+    {
+      "op": "setRotation",
+      "blockId": "ramp-4",
+      "id": "block",
+      "angle": 20,
+      "spin": 0
+    },
+    {
+      "op": "setFriction",
+      "blockId": "ramp-5",
+      "mu": 0.2
+    }
+  ]
+}

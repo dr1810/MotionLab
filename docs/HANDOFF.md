@@ -307,8 +307,11 @@ jsDelivr CDN.
    to `motionlab-project`; old files still open.
 
 1. **Own engine, not Matter.js.** Matter.js isn't in the repo, adding it means a download, and its y-down,
-   per-step-velocity model fits an SI, exact-1/120 s, deterministic contract poorly. Trade-offs: no rotation and no
-   friction.
+   per-step-velocity model fits an SI, exact-1/120 s, deterministic contract poorly. Trade-offs at first: no rotation
+   and no friction. Friction, linear air resistance and per-body rotation were added later as opt-in blocks (Set
+   Friction, Set Air Resistance, Allow Rotation); with none of them used, results are bit-identical to before (see
+   CONTRACT.md, "Coordinates and units" and "Step algorithm"). Example scenes: `examples/*.program.json` (open them
+   with Open…).
 2. **ES modules** for all new code. The repo had no JS module convention (one classic script). That's what lets the
    same files run under `node --test` and in the browser.
 3. **Hand-written validation** (no schema library). The repo has no JS dependencies, and the error-to-`blockId`

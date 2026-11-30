@@ -175,7 +175,8 @@ export function formatMetrics(snapshot) {
   if (!snapshot) return { clock: 'tick – · – s', rows: [] };
   return {
     clock: `tick ${snapshot.tick} · ${snapshot.time.toFixed(3)} s`,
-    rows: snapshot.bodies.map((b) => [b.id + (b.static ? ' (static)' : ''), fmt(b.position.x), fmt(b.position.y), fmt(b.velocity.x), fmt(b.velocity.y)]),
+    // Angle in degrees, or an en dash for bodies that never turn and are not tilted.
+    rows: snapshot.bodies.map((b) => [b.id + (b.static ? ' (static)' : ''), fmt(b.position.x), fmt(b.position.y), fmt(b.velocity.x), fmt(b.velocity.y), b.rotation ? b.rotation.angle.toFixed(1) : '–']),
   };
 }
 

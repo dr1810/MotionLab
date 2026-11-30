@@ -73,7 +73,7 @@ test('disconnected warnings are reported even when there is no start block', () 
 });
 
 test('block labels match the brief and the blocks', () => {
-  assert.deepEqual(Object.values(BLOCK_LABELS), ['When simulation starts', 'Create Ball', 'Create Box', 'Set Gravity', 'Set Initial Velocity', 'Apply Force']);
+  assert.deepEqual(Object.values(BLOCK_LABELS), ['When simulation starts', 'Create Ball', 'Create Box', 'Set Gravity', 'Set Initial Velocity', 'Apply Force', 'Set Friction', 'Set Air Resistance', 'Allow Rotation']);
 });
 
 test('disabled blocks are skipped (old and new Blockly formats)', () => {

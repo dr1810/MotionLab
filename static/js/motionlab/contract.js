@@ -26,11 +26,16 @@ export const LIMITS = Object.freeze({
   gravity: Object.freeze([-100, 100]), // m/s²
   velocity: Object.freeze([-1000, 1000]), // m/s
   force: Object.freeze([-100000, 100000]), // N
+  friction: Object.freeze([0, 2]), // Coulomb coefficient μ (no unit)
+  drag: Object.freeze([0, 1000]), // linear air-resistance coefficient b (kg/s): F = -b·v
+  angle: Object.freeze([-360, 360]), // degrees, counterclockwise
+  spin: Object.freeze([-3600, 3600]), // degrees per second, counterclockwise
 });
 
 /**
  * Command payloads. Each command is { op, blockId, ...fields }.
- * Value kinds: bodyId (new body), bodyRef (existing dynamic body), boolean, or a LIMITS range name.
+ * Value kinds: bodyId (new body), bodyRef (existing dynamic body), anyBodyRef (existing body, static allowed),
+ * boolean, or a LIMITS range name.
  */
 export const OPS = Object.freeze({
   createCircle: Object.freeze({ id: 'bodyId', x: 'position', y: 'position', radius: 'size', mass: 'mass', restitution: 'restitution', static: 'boolean' }),
@@ -38,6 +43,9 @@ export const OPS = Object.freeze({
   setGravity: Object.freeze({ x: 'gravity', y: 'gravity' }),
   setVelocity: Object.freeze({ id: 'bodyRef', vx: 'velocity', vy: 'velocity' }),
   applyForce: Object.freeze({ id: 'bodyRef', fx: 'force', fy: 'force' }),
+  setFriction: Object.freeze({ mu: 'friction' }),
+  setAirResistance: Object.freeze({ b: 'drag' }),
+  setRotation: Object.freeze({ id: 'anyBodyRef', angle: 'angle', spin: 'spin' }),
 });
 
 /** Every error code the contract, compiler and engine can produce. */
@@ -133,6 +141,10 @@ export function validateProgram(program) {
   const createdIds = new Set(program.commands
     .filter((c) => isPlainObject(c) && (c.op === 'createCircle' || c.op === 'createBox') && typeof c.id === 'string')
     .map((c) => c.id));
+  /** Body id -> start angle (degrees) from the last valid Allow Rotation block for it, for the floor check. */
+  const startAngles = new Map(program.commands
+    .filter((c) => isPlainObject(c) && c.op === 'setRotation' && typeof c.id === 'string' && typeof c.angle === 'number' && c.angle >= LIMITS.angle[0] && c.angle <= LIMITS.angle[1])
+    .map((c) => [c.id, c.angle]));
   /** body id -> { static } for bodies created so far (stack order). */
   const bodies = new Map();
 
@@ -179,7 +191,7 @@ export function validateProgram(program) {
           err(E.INVALID_TYPE, `${label}: "${field}" must be true or false.`);
           fieldsOk = false;
         }
-      } else if (kind === 'bodyId' || kind === 'bodyRef') {
+      } else if (kind === 'bodyId' || kind === 'bodyRef' || kind === 'anyBodyRef') {
         if (typeof value !== 'string') {
           err(E.INVALID_TYPE, `${label}: "${field}" must be a string body id.`);
           fieldsOk = false;
@@ -211,12 +223,17 @@ export function validateProgram(program) {
         }
       }
       if (fieldsOk) {
-        const half = cmd.op === 'createCircle' ? cmd.radius : cmd.height / 2;
-        if (cmd.y - half < FLOOR_Y) {
+        // A tilted box reaches lower: use the half height of its tilted outline.
+        const rad = ((startAngles.get(cmd.id) ?? 0) * Math.PI) / 180;
+        const half = cmd.op === 'createCircle' ? cmd.radius
+          : rad === 0 ? cmd.height / 2
+          : Math.abs((cmd.width / 2) * Math.sin(rad)) + Math.abs((cmd.height / 2) * Math.cos(rad));
+        // Tilted outlines go through sin/cos, so allow a rounding-sized 1e-9 m (90° gives cos = 6e-17, not 0).
+        if (cmd.y - half < FLOOR_Y - (half === cmd.height / 2 || cmd.op === 'createCircle' ? 0 : 1e-9)) {
           err(E.BELOW_FLOOR, `${label}: body "${cmd.id}" starts below the floor (bottom edge y = ${cmd.y - half} m, floor y = ${FLOOR_Y}). Set y to at least ${FLOOR_Y + half}.`);
         }
       }
-    } else if (spec.id === 'bodyRef' && typeof cmd.id === 'string' && LIMITS.bodyIdPattern.test(cmd.id)) {
+    } else if ((spec.id === 'bodyRef' || spec.id === 'anyBodyRef') && typeof cmd.id === 'string' && LIMITS.bodyIdPattern.test(cmd.id)) {
       const body = bodies.get(cmd.id);
       if (!body) {
         const later = createdIds.has(cmd.id);
@@ -224,6 +241,10 @@ export function validateProgram(program) {
         err(E.UNKNOWN_BODY, later
           ? `${label}: body "${cmd.id}" is created further down. Move this block below the block that creates "${cmd.id}".`
           : `${label}: there is no body "${cmd.id}". ${known.length ? `Bodies created above: ${known.join(', ')}.` : 'Create a body above this block first.'}`);
+      } else if (body.static && spec.id === 'anyBodyRef') {
+        if (typeof cmd.spin === 'number' && cmd.spin !== 0) {
+          err(E.STATIC_BODY, `${label}: body "${cmd.id}" is static, so it can be tilted but cannot spin. Set spin to 0 or untick "static" on "${cmd.id}".`);
+        }
       } else if (body.static) {
         err(E.STATIC_BODY, `${label}: body "${cmd.id}" is static, so it cannot be given a velocity or force. Untick "static" on "${cmd.id}" or remove this block.`);
       }

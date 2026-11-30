@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "commands": [
+    {
+      "op": "createCircle",
+      "blockId": "roll-1",
+      "id": "ball",
+      "x": 0,
+      "y": 0.3,
+      "radius": 0.3,
+      "mass": 1,
+      "restitution": 0,
+      "static": false
+    },
+    {
+      "op": "setRotation",
+      "blockId": "roll-2",
+      "id": "ball",
+      "angle": 0,
+      "spin": 0
+    },
+    {
+      "op": "setVelocity",
+      "blockId": "roll-3",
+      "id": "ball",
+      "vx": 3,
+      "vy": 0
+    },
+    {
+      "op": "createCircle",
+      "blockId": "roll-4",
+      "id": "feather",
+      "x": 5,
+      "y": 6,
+      "radius": 0.2,
+      "mass": 0.2,
+      "restitution": 0,
+      "static": false
+    },
+    {
+      "op": "setFriction",
+      "blockId": "roll-5",
+      "mu": 0.3
+    },
+    {
+      "op": "setAirResistance",
+      "blockId": "roll-6",
+      "b": 0.5
+    }
+  ]
+}

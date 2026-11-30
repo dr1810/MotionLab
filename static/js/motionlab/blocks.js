@@ -13,6 +13,9 @@ export const DEFAULTS = Object.freeze({
   motionlab_set_gravity: { X: 0, Y: -9.81 },
   motionlab_set_velocity: { ID: 'ball', VX: 2, VY: 0 },
   motionlab_apply_force: { ID: 'ball', FX: 100, FY: 0 },
+  motionlab_set_friction: { MU: 0.3 },
+  motionlab_set_air_resistance: { B: 0.5 },
+  motionlab_allow_rotation: { ID: 'box', ANGLE: 0, SPIN: 0 },
 });
 
 const COLOURS = { start: 45, bodies: 200, world: 270, motion: 15 };
@@ -20,10 +23,13 @@ const COLOURS = { start: 45, bodies: 200, world: 270, motion: 15 };
 /** Rows of [message, ...field names] per block type; %n placeholders are filled in order. */
 const LAYOUT = {
   motionlab_create_circle: { colour: COLOURS.bodies, tooltip: 'Create Ball: a circle. Position is its center in meters (+y up, floor at y = 0). Restitution 0 = no bounce, 1 = perfectly bouncy. Static balls never move.', rows: [['Create Ball  id %1', 'ID'], ['position  x %1 m   y %2 m', 'X', 'Y'], ['radius %1 m   mass %2 kg', 'RADIUS', 'MASS'], ['restitution %1   static %2', 'RESTITUTION', 'STATIC']] },
-  motionlab_create_box: { colour: COLOURS.bodies, tooltip: 'Create Box: an axis-aligned box. Position is its center in meters (+y up, floor at y = 0). Restitution 0 = no bounce, 1 = perfectly bouncy. Static boxes never move.', rows: [['Create Box  id %1', 'ID'], ['position  x %1 m   y %2 m', 'X', 'Y'], ['width %1 m   height %2 m', 'WIDTH', 'HEIGHT'], ['mass %1 kg   restitution %2   static %3', 'MASS', 'RESTITUTION', 'STATIC']] },
+  motionlab_create_box: { colour: COLOURS.bodies, tooltip: 'Create Box: a box, upright unless Allow Rotation tilts or turns it. Position is its center in meters (+y up, floor at y = 0). Restitution 0 = no bounce, 1 = perfectly bouncy. Static boxes never move.', rows: [['Create Box  id %1', 'ID'], ['position  x %1 m   y %2 m', 'X', 'Y'], ['width %1 m   height %2 m', 'WIDTH', 'HEIGHT'], ['mass %1 kg   restitution %2   static %3', 'MASS', 'RESTITUTION', 'STATIC']] },
   motionlab_set_gravity: { colour: COLOURS.world, tooltip: 'Set Gravity in m/s² (default x 0, y -9.81; +y is up). If there are several, the last one wins.', rows: [['Set Gravity  x %1 m/s²   y %2 m/s²', 'X', 'Y']] },
   motionlab_set_velocity: { colour: COLOURS.motion, tooltip: 'Set Initial Velocity of a body created above this block, in m/s (+x right, +y up). Static bodies cannot move.', rows: [['Set Initial Velocity  of %1', 'ID'], ['vx %1 m/s   vy %2 m/s', 'VX', 'VY']] },
   motionlab_apply_force: { colour: COLOURS.motion, tooltip: 'Apply Force to a body created above this block, in newtons. It acts during the first tick (1/120 s) only, and several forces on one body add up.', rows: [['Apply Force  to %1', 'ID'], ['fx %1 N   fy %2 N   (first tick)', 'FX', 'FY']] },
+  motionlab_set_friction: { colour: COLOURS.world, tooltip: 'Set Friction: the friction coefficient μ for every contact, including the floor (default 0 = no friction). A sliding body slows down by μ·g on flat ground. If there are several, the last one wins.', rows: [['Set Friction  μ %1', 'MU']] },
+  motionlab_set_air_resistance: { colour: COLOURS.world, tooltip: 'Set Air Resistance: a drag force F = −b·v on every moving body, b in kg/s (default 0 = none). A falling body stops speeding up at m·g / b. If there are several, the last one wins.', rows: [['Set Air Resistance  b %1 kg/s', 'B']] },
+  motionlab_allow_rotation: { colour: COLOURS.motion, tooltip: 'Allow Rotation: lets a body created above this block turn, so off-center hits and friction make it spin. Start angle in degrees (counterclockwise), spin in degrees per second. A static body can be tilted (for a ramp) but cannot spin. Bodies without this block never turn.', rows: [['Allow Rotation  of %1', 'ID'], ['start angle %1°   spin %2°/s', 'ANGLE', 'SPIN']] },
 };
 
 function fieldArg(type, name) {
@@ -31,7 +37,7 @@ function fieldArg(type, name) {
   const kind = OPS[op][fields[name]];
   const value = DEFAULTS[type][name];
   if (kind === 'boolean') return { type: 'field_checkbox', name, checked: value };
-  if (kind === 'bodyId' || kind === 'bodyRef') return { type: 'field_input', name, text: value, spellcheck: false };
+  if (kind === 'bodyId' || kind === 'bodyRef' || kind === 'anyBodyRef') return { type: 'field_input', name, text: value, spellcheck: false };
   const [min, max] = LIMITS[kind];
   return { type: 'field_number', name, value, min, max };
 }
@@ -89,10 +95,13 @@ export const TRAY = Object.freeze([
   ] },
   { name: 'World', colour: hueToHex(COLOURS.world), blocks: [
     { type: 'motionlab_set_gravity', label: BLOCK_LABELS['motionlab_set_gravity'], hint: 'x, y in m/s² (default 0, −9.81)' },
+    { type: 'motionlab_set_friction', label: BLOCK_LABELS['motionlab_set_friction'], hint: 'μ for every contact (default 0)' },
+    { type: 'motionlab_set_air_resistance', label: BLOCK_LABELS['motionlab_set_air_resistance'], hint: 'b in kg/s, drag F = −b·v (default 0)' },
   ] },
   { name: 'Motion', colour: hueToHex(COLOURS.motion), blocks: [
     { type: 'motionlab_set_velocity', label: BLOCK_LABELS['motionlab_set_velocity'], hint: 'body id, vx, vy in m/s' },
     { type: 'motionlab_apply_force', label: BLOCK_LABELS['motionlab_apply_force'], hint: 'body id, fx, fy in N, first tick only' },
+    { type: 'motionlab_allow_rotation', label: BLOCK_LABELS['motionlab_allow_rotation'], hint: 'body id, start angle (°), spin (°/s)' },
   ] },
 ]);
 
